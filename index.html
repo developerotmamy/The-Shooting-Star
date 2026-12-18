@@ -11,7 +11,7 @@
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#b9bec4;font:14px/1.5 system-ui,sans-serif;color:#222;user-select:none}
   canvas{display:block}
-  #speedlines{position:fixed;inset:0;pointer-events:none;z-index:1}
+  #speedlines{display:none}
   #hud{position:fixed;left:12px;top:12px;background:#fff8;padding:8px 12px;border-radius:6px;pointer-events:none;z-index:2;backdrop-filter:blur(4px)}
   #dbg{position:fixed;right:12px;top:12px;background:#000a;color:#9f9;padding:8px 12px;border-radius:6px;pointer-events:none;font:12px/1.4 monospace;white-space:pre;display:none;z-index:2}
   #start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0006;color:#fff;font-size:22px;cursor:pointer;z-index:3}
@@ -80,11 +80,10 @@
   body.touch #stats{left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top));bottom:auto;width:150px;z-index:3}
   #lookZone,#stickZone{position:absolute;touch-action:none;pointer-events:auto}
   #lookZone{inset:0}
-  #stickZone{left:0;bottom:0;width:46%;height:62%}
-  #stick{position:absolute;width:120px;height:120px;border-radius:50%;background:rgba(15,18,24,.2);border:1.5px solid rgba(255,255,255,.4);
-    backdrop-filter:blur(3px);display:none;pointer-events:none;transition:border-color .1s,background-color .1s}
-  #stick.run{border-color:#ffe29a;background:rgba(255,226,154,.18)}
-  #knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
+  #stickZone{left:0;bottom:0;width:210px;height:210px}
+  #stick{position:absolute;left:calc(32px + env(safe-area-inset-left));bottom:calc(32px + env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;
+    background:rgba(15,18,24,.2);border:1.5px solid rgba(255,255,255,.4);backdrop-filter:blur(3px);pointer-events:none}
+  #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;
     background:rgba(255,255,255,.55);border:1.5px solid rgba(255,255,255,.9);box-shadow:0 2px 6px rgba(0,0,0,.3)}
   .tbtn{position:absolute;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;border-radius:50%;
     background:rgba(15,18,24,.3);border:1.5px solid rgba(255,255,255,.45);color:#fff;font-weight:700;backdrop-filter:blur(3px);
@@ -101,14 +100,21 @@
     #bAtk{width:68px;height:68px;font-size:28px;bottom:calc(14px + env(safe-area-inset-bottom))}
     #bJump{width:56px;height:56px;right:calc(96px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom))}
     #bDrop{width:40px;height:40px;bottom:calc(92px + env(safe-area-inset-bottom))}
-    #stick{width:104px;height:104px}
-    #stickZone{width:42%;height:70%}
+    #stick{width:108px;height:108px;left:calc(24px + env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom))}
+    #stickZone{width:180px;height:170px}
+  }
+
+  /* кнопка броска грави-пушки (видна, пока луч держит предмет) */
+  #bThrow{display:none;right:calc(92px + env(safe-area-inset-right));bottom:calc(122px + env(safe-area-inset-bottom));width:52px;height:52px;font-size:22px}
+  #bThrow.on{display:flex}
+  @media (max-height:430px){
+    #bThrow{width:44px;height:44px;font-size:18px;right:calc(88px + env(safe-area-inset-right));bottom:calc(100px + env(safe-area-inset-bottom))}
   }
 </style>
 </head>
 <body>
 <canvas id="speedlines"></canvas>
-<div id="hud">WASD: ходьба, Shift: бег, Space: прыжок<br>ЛКМ: удар (комбо / на бегу / в прыжке / в прыжке назад)<br>E: поднять / поставить, ПКМ: поставить блок, Q: выбросить предмет<br>V: вид 3-е / 1-е / спереди, колесо: дистанция, 6-9: выбрать слот<br>1 махать, 2 вздрогнуть, 3/4 удар R/L, 5 танец, 0 стоп, N смещение, B отладка<br><span id="info"></span></div>
+<div id="hud">WASD: ходьба, Space: прыжок<br>ЛКМ: удар (комбо / в прыжке / в прыжке назад)<br>E: поднять / поставить, ПКМ: поставить блок, Q: выбросить предмет<br>Грави-пушка (слот 6): держи ЛКМ — предмет висит, отпусти — упадёт; ПКМ — бросок, колесо — дальше/ближе<br>V: вид 3-е / 1-е / спереди, колесо: дистанция, 6-9: выбрать слот<br>1 махать, 2 вздрогнуть, 3/4 удар R/L, 5 танец, 0 стоп, N смещение, B отладка<br><span id="info"></span></div>
 <div id="dbg"></div>
 <div id="cross"><i></i><i></i><i></i><i></i></div>
 
@@ -129,6 +135,7 @@
   <div class="tbtn" id="bAtk">👊</div>
   <div class="tbtn" id="bJump">▲</div>
   <div class="tbtn" id="bDrop">Q</div>
+  <div class="tbtn" id="bThrow">➜</div>
   <div class="tbtn" id="bView">👁</div>
   <div class="tbtn" id="bPause">❚❚</div>
 </div>
@@ -148,7 +155,7 @@ const COLORS = {
   head:0x9a9a9a, torso:0x9a9a9a, armL:0x9a9a9a, armR:0x9a9a9a, legL:0x9a9a9a, legR:0x9a9a9a
 };
 const CFG = {
-  walk:4, run:11, jump:7.6, gravity:22, sens:0.0022,
+  walk:5.5, run:5.5, jump:7.6, gravity:22, sens:0.0022,
   hpMax:100
 };
 
@@ -219,7 +226,7 @@ parts.torso = box(J.spine,0.48,0.71,0.24,COLORS.torso,0,0.36,0);
 J.neck = joint(J.spine,0,0.72,0);
 parts.head = box(J.neck,0.48,0.48,0.48,COLORS.head,0,0.245,0);
 for(const [s,x] of [['L',-1],['R',1]]){
-  J['sh'+s] = joint(J.spine,x*0.37,0.64,0);
+  J['sh'+s] = joint(J.spine,x*0.35,0.635,0);   // плечо вплотную к торсу (торс ±0.24, рука шириной 0.23)
   parts['arm'+s] = box(J['sh'+s],0.23,0.72,0.23,COLORS['arm'+s],0,-0.28,0);
   J['hip'+s] = joint(body,x*0.12,0.72,0);
   parts['leg'+s] = box(J['hip'+s],0.23,0.72,0.23,COLORS['leg'+s],0,-0.36,0);
@@ -1318,19 +1325,45 @@ function collide(p){
 // ║ БЛОК 5Б: ОБЪЕКТЫ МИРА — ПРЕДМЕТЫ (поднимать в инвентарь)       ║
 // ╚═══════════════════════════════════════════════════════════════╝
 // Новый предмет = новая строка. Для инструмента потом добавить tool:'axe'
+// Модель грави-пушки (ствол смотрит вдоль -Z, как и всё, что держит рука)
+function buildGravGun(){
+  const g = new THREE.Group(), glow = [];
+  const part = (w,h,d,c,x,y,z,emissive)=>{
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshStandardMaterial({
+      color:new THREE.Color(c).convertSRGBToLinear(), roughness:0.55, metalness:0.35, flatShading:true,
+      emissive:new THREE.Color(emissive||0x000000).convertSRGBToLinear(), emissiveIntensity:emissive?0.6:1 }));
+    m.position.set(x,y,z); m.castShadow = true; g.add(m);
+    if(emissive) glow.push(m.material);
+    return m;
+  };
+  part(0.13,0.15,0.34, 0x3d434c, 0,0,0.05);               // корпус
+  part(0.07,0.16,0.10, 0x2a2e35, 0,-0.13,0.12);           // рукоять
+  part(0.034,0.05,0.30, 0xc9772a, -0.065,0,-0.27);        // «клешни»
+  part(0.034,0.05,0.30, 0xc9772a,  0.065,0,-0.27);
+  part(0.05,0.05,0.22, 0xffb347, 0,0,-0.20, 0xff8a1a);    // светящееся ядро
+  part(0.045,0.06,0.04, 0xffb347, -0.065,0,-0.43, 0xff8a1a);
+  part(0.045,0.06,0.04, 0xffb347,  0.065,0,-0.43, 0xff8a1a);
+  g.userData.glow = glow;
+  scene.add(g);
+  return g;
+}
 const ITEM_TYPES = {
   stick: {name:'Палка', icon:'╱', color:'#d9a86c', size:[0.06,0.06,0.7], mesh:0x7a5230, max:16,
-    swing:['stickChop','stickSweep'], hold:{x:0.45, z:0.14}}
+    swing:['stickChop','stickSweep'], hold:{x:0.45, z:0.14}},
+  // gun:true — ЛКМ не бьёт, а включает луч (см. БЛОК 5В)
+  gravgun: {name:'Грави-пушка', icon:'◎', color:'#ffb347', size:[0.16,0.2,0.6], mesh:0x3d434c, max:1,
+    gun:true, build:buildGravGun, hold:{x:0.45, z:0.14}}
 };
 const items = [];
 
 function makeItemMesh(type){
   const t = ITEM_TYPES[type];
+  if(t.build) return t.build();
   return box(scene, ...t.size, t.mesh, 0,0,0);
 }
 function addItem(type,x,z){
   const it = {type, mesh:makeItemMesh(type)};
-  it.mesh.position.set(x,heightAt(x,z)+0.04,z);
+  it.mesh.position.set(x,heightAt(x,z)+ITEM_TYPES[type].size[1]/2+0.01,z);
   it.mesh.rotation.y = Math.random()*Math.PI;
   items.push(it);
   return it;
@@ -1339,6 +1372,354 @@ function addItem(type,x,z){
 addBlock('crate', snap(0), CELL/2, snap(-2.2));
 addItem('stick', 1.2, -1.4);
 // ══ [/БЛОК 5Б] ══
+
+
+// ╔═══════════════════════════════════════════════════════════════╗
+// ║ БЛОК 5В: ГРАВИ-ПУШКА (держишь луч — предмет висит, отпустил — падает) ║
+// ╚═══════════════════════════════════════════════════════════════╝
+// Берёт любой цельный объект: блок или предмет. Пока луч зажат — объект висит перед игроком
+// (с инерцией, не проходит сквозь пол и блоки). Отпустил — падает по физике и встаёт на место:
+// блок выравнивается по клетке (и стоит на других блоках), предмет ложится на пол/блок.
+// ПКМ — бросок, колесо — дальше/ближе. Блоки, стоящие сверху, при взятии нижнего падают сами.
+const gravGun = (()=>{
+  const ID = 'gravgun', RANGE = 14, HOLD_MIN = 1.8, HOLD_MAX = 9, HALF = Math.PI/2;
+  const phys = [];            // всё, что сейчас не лежит на месте: висит в луче или летит/падает
+  let held = null, active = false, holdDist = 3.2, t = 0, arm = 0, atkIcon = '', throwOn = false;
+  const aim = new THREE.Vector3(), org = new THREE.Vector3(), eye = new THREE.Vector3();
+  const tgt = new THREE.Vector3(), tmp = new THREE.Vector3(), muz = new THREE.Vector3();
+  const qBeam = new THREE.Quaternion(), UP = new THREE.Vector3(0,1,0);
+  const rnd = a => (Math.random()*2-1)*a;
+  const equipped = () => !carried && INVENTORY.held()===ID;
+
+  // ── куда смотрит игрок ──
+  function readAim(){
+    const cp = Math.cos(pitch), p = player.position;
+    aim.set(-Math.sin(yaw)*cp, Math.sin(pitch), -Math.cos(yaw)*cp);
+    eye.set(p.x, p.y+1.5, p.z);
+    if(frontView) org.copy(eye); else org.copy(camera.position);   // луч идёт из камеры — точно в перекрестие
+  }
+
+  // ── выбор цели: блок — по лучу в коробку, мелкий предмет — с «подсказкой» радиусом 0.4 ──
+  function rayBox(c,h){
+    let t0 = 0, t1 = Infinity;
+    for(const a of ['x','y','z']){
+      const d = aim[a];
+      if(Math.abs(d)<1e-6){ if(Math.abs(org[a]-c[a])>h) return -1; continue; }
+      const a1 = (c[a]-h-org[a])/d, a2 = (c[a]+h-org[a])/d;
+      t0 = Math.max(t0,Math.min(a1,a2)); t1 = Math.min(t1,Math.max(a1,a2));
+    }
+    return t1>=t0 ? t0 : -1;
+  }
+  function pick(){
+    let best = null, bt = RANGE;
+    const test = (kind,obj)=>{
+      const q = obj.mesh.position;
+      let d;
+      if(kind==='block') d = rayBox(q,0.54);
+      else {
+        tmp.subVectors(q,org);
+        const al = tmp.dot(aim);
+        d = (al<0 || tmp.lengthSq()-al*al>0.16) ? -1 : al;
+      }
+      if(d<0 || d>=bt || q.distanceTo(eye)>RANGE) return;
+      bt = d; best = {kind,obj};
+    };
+    for(const b of blocks) test('block',b);
+    for(const it of items) test('item',it);
+    for(const o of phys) if(o!==held) test(o.kind,o.obj);   // летящий предмет можно поймать на лету
+    return best;
+  }
+
+  // ── объект → «свободный» (с физикой) ──
+  function makeFree(kind,obj){
+    let o = phys.find(x=>x.obj===obj);
+    if(o) return o;
+    let h;
+    if(kind==='block'){
+      const i = blocks.indexOf(obj); if(i>=0) blocks.splice(i,1);
+      wakeAbove(obj);
+      h = new THREE.Vector3(CELL/2,CELL/2,CELL/2);
+    } else {
+      const i = items.indexOf(obj); if(i>=0) items.splice(i,1);
+      const s = ITEM_TYPES[obj.type].size, r = Math.min(0.22, Math.max(s[0],s[2])/2);
+      h = new THREE.Vector3(r, s[1]/2+0.01, r);
+    }
+    o = {kind, obj, mesh:obj.mesh, vel:new THREE.Vector3(), spin:new THREE.Vector3(), h,
+         held:false, grounded:false, rest:0, snapped:false, ph:Math.random()*6.28};
+    phys.push(o);
+    return o;
+  }
+  // всё, что лежало на взятом блоке, теряет опору и падает
+  function wakeAbove(b){
+    const p = b.mesh.position;
+    for(const o of blocks.slice()){
+      const q = o.mesh.position;
+      if(Math.abs(q.x-p.x)<0.9 && Math.abs(q.z-p.z)<0.9 && Math.abs(q.y-p.y-CELL)<0.1) makeFree('block',o);
+    }
+    for(const it of items.slice()){
+      const q = it.mesh.position;
+      if(Math.abs(q.x-p.x)<0.7 && Math.abs(q.z-p.z)<0.7 && q.y>p.y+0.4 && q.y<p.y+0.8) makeFree('item',it);
+    }
+  }
+
+  // ── управление лучом ──
+  function attach(o){
+    held = o; o.held = true; o.rest = 0; o.snapped = false; o.spin.set(0,0,0);
+    holdDist = THREE.MathUtils.clamp(o.mesh.position.distanceTo(eye), 2.2, HOLD_MAX);   // висит там, где был
+    camShake = Math.max(camShake,0.14);
+  }
+  function grab(){
+    if(active || !equipped()) return;
+    active = true;
+    readAim();
+    const hit = pick();
+    if(hit) attach(makeFree(hit.kind,hit.obj));
+  }
+  function release(){
+    active = false;
+    if(!held) return;
+    const o = held; held = null; o.held = false;
+    if(o.vel.length()>14) o.vel.setLength(14);       // сохраняем разгон, но без катапульты
+    const s = o.kind==='block' ? 1.2 : 4;
+    o.spin.set(rnd(s),rnd(s),rnd(s));
+  }
+  function throwHeld(){
+    if(!held) return;
+    const o = held; release();
+    o.vel.copy(aim).multiplyScalar(o.kind==='block' ? 20 : 26); o.vel.y += 1.5;
+    const s = o.kind==='block' ? 3 : 12;
+    o.spin.set(rnd(s),rnd(s),rnd(s));
+    camShake = Math.max(camShake,0.5); fovKick = Math.max(fovKick,1);
+  }
+  const pushPull = s => { holdDist = THREE.MathUtils.clamp(holdDist - s*0.5, HOLD_MIN, HOLD_MAX); };
+
+  // ── физика свободных объектов: коробка h против пола и блоков ──
+  function impactFx(o,sp){
+    const p = o.mesh.position, base = p.y-o.h.y, block = o.kind==='block';
+    smoke.burst(p.x, Math.max(0,base), p.z, block?8:4, 1.2+Math.min(sp,14)*0.08, block?0.34:0.2);
+    if(base<0.05) combatFX.spawnGroundWave(p, 0.55+Math.min(sp,14)*0.05);
+    const d = p.distanceTo(player.position);
+    if(d<14) camShake = Math.max(camShake, Math.min(0.45,sp*0.03)*(block?1:0.4)*(1-d/14));
+  }
+  function landY(o,s){                    // s>0: опора снизу, s<0: упёрся головой
+    const v = o.vel;
+    if(s>0){
+      if(v.y<0){
+        const sp = -v.y;
+        if(!o.held && sp>5) impactFx(o,sp);
+        v.y = (o.held || sp<4) ? 0 : sp*0.25;
+      }
+      o.grounded = true;
+    } else if(v.y>0) v.y = o.held ? 0 : -v.y*0.2;
+  }
+  function bounce(o,ax){
+    const v = o.vel, s = Math.abs(v[ax]);
+    if(!o.held && s>6) impactFx(o,s*0.6);
+    v[ax] = o.held ? 0 : -v[ax]*0.3;
+  }
+  function hit(o,q){
+    const p = o.mesh.position, h = o.h;
+    const dx = p.x-q.x, dy = p.y-q.y, dz = p.z-q.z;
+    const ox = h.x+CELL/2-Math.abs(dx), oy = h.y+CELL/2-Math.abs(dy), oz = h.z+CELL/2-Math.abs(dz);
+    if(ox<=0 || oy<=0 || oz<=0) return;
+    let axis = (oy<=ox && oy<=oz) ? 'y' : (ox<=oz ? 'x' : 'z');
+    if(axis==='y' && dy<-0.25 && p.y<=h.y+0.02) axis = ox<=oz ? 'x' : 'z';   // зажат между полом и блоком — выталкиваем вбок
+    if(axis==='y'){
+      if(dy>=-0.25){ p.y += oy; landY(o,1); } else { p.y -= oy; landY(o,-1); }
+    } else if(axis==='x'){ p.x += dx>=0 ? ox : -ox; bounce(o,'x'); }
+    else { p.z += dz>=0 ? oz : -oz; bounce(o,'z'); }
+  }
+  function collideFree(o){
+    const p = o.mesh.position;
+    if(p.y<o.h.y){ p.y = o.h.y; landY(o,1); }
+    for(const b of blocks) hit(o,b.mesh.position);
+    // падающий блок опирается на другие падающие блоки, что ниже него (стопка падает вместе)
+    if(!o.held && o.kind==='block')
+      for(const f of phys) if(f!==o && !f.held && f.kind==='block' && f.mesh.position.y<p.y-0.3) hit(o,f.mesh.position);
+  }
+
+  // ── посадка на место ──
+  function canSettle(o){
+    if(o.kind!=='block') return true;
+    const p = o.mesh.position;
+    for(const f of phys){
+      if(f===o || f.held || f.kind!=='block') continue;
+      const q = f.mesh.position;
+      if(q.y<p.y-0.3 && Math.abs(q.x-p.x)<0.95 && Math.abs(q.z-p.z)<0.95) return false;   // ждём, пока нижний встанет
+    }
+    return true;
+  }
+  function tossItems(p){            // предмет, оказавшийся внутри встающего блока, выбрасывает наружу
+    for(const it of items.slice()){
+      const q = it.mesh.position;
+      if(Math.abs(q.x-p.x)<0.7 && Math.abs(q.z-p.z)<0.7 && q.y>p.y-0.55 && q.y<p.y+0.5){
+        let dx = q.x-p.x, dz = q.z-p.z;
+        if(Math.abs(dx)<0.01 && Math.abs(dz)<0.01) dx = 1;
+        const o = makeFree('item',it);
+        if(Math.abs(dx)>=Math.abs(dz)) q.x = p.x+Math.sign(dx)*(CELL/2+o.h.x+0.02);
+        else q.z = p.z+Math.sign(dz)*(CELL/2+o.h.z+0.02);
+        o.vel.set(dx*2,3.5,dz*2);
+      }
+    }
+  }
+  function settle(o){               // true — объект снова обычный (блок или предмет в мире)
+    const m = o.mesh, p = m.position;
+    if(o.kind==='block'){
+      const sx = snap(p.x), sz = snap(p.z);
+      if(!o.snapped){
+        o.snapped = true;
+        if(Math.abs(sx-p.x)>0.002 || Math.abs(sz-p.z)>0.002){      // сначала встаём в клетку, потом досаживаемся
+          p.x = sx; p.z = sz; o.vel.set(0,0,0); o.rest = 0;
+          return false;
+        }
+      }
+      p.x = sx; p.z = sz;
+      const gy = heightAt(sx,sz,CELL/2-0.02,p.y-CELL/2+0.2) + CELL/2;
+      if(Math.abs(gy-p.y)>0.25){ o.vel.set(0,0,0); o.rest = 0; return false; }   // повис над пустотой — падает дальше
+      p.y = gy;
+      m.rotation.set(0,0,0); m.scale.setScalar(1);
+      blocks.push(o.obj);
+      tossItems(p);
+      return true;
+    }
+    p.y = heightAt(p.x,p.z,o.h.x,p.y-o.h.y+0.12) + o.h.y;
+    m.rotation.x = m.rotation.z = 0;
+    items.push(o.obj);
+    return true;
+  }
+
+  function step(o,dt){
+    const m = o.mesh, p = m.position, v = o.vel, block = o.kind==='block';
+    if(o.held){
+      // точка под перекрестием на расстоянии holdDist; не ближе 1.3 м к игроку и не под полом
+      tgt.copy(org).addScaledVector(aim, org.distanceTo(eye)+holdDist);
+      const pl = player.position;
+      let dx = tgt.x-pl.x, dz = tgt.z-pl.z, hd = Math.hypot(dx,dz);
+      if(hd<1.3){
+        if(hd<0.05){ dx = -Math.sin(yaw); dz = -Math.cos(yaw); hd = 1; }
+        tgt.x = pl.x+dx/hd*1.3; tgt.z = pl.z+dz/hd*1.3;
+      }
+      tgt.y = Math.max(tgt.y, o.h.y);
+      tmp.subVectors(tgt,p).multiplyScalar(11);
+      if(tmp.lengthSq()>900) tmp.setLength(30);
+      v.lerp(tmp, Math.min(1,14*dt));
+      // в воздухе: блок выравнивается по осям и чуть покачивается, предмет медленно вращается
+      const k = 1-Math.exp(-6*dt);
+      if(block){
+        m.rotation.x += (Math.round(m.rotation.x/HALF)*HALF + 0.05*Math.sin(t*1.7+o.ph) - m.rotation.x)*k;
+        m.rotation.y += (Math.round(m.rotation.y/HALF)*HALF - m.rotation.y)*k;
+        m.rotation.z += (Math.round(m.rotation.z/HALF)*HALF + 0.05*Math.cos(t*1.3+o.ph) - m.rotation.z)*k;
+      } else {
+        m.rotation.y += dt*0.9;
+        m.rotation.x += (0.12*Math.sin(t*1.9+o.ph) - m.rotation.x)*k;
+        m.rotation.z += (0.12*Math.cos(t*1.5+o.ph) - m.rotation.z)*k;
+      }
+    } else {
+      m.rotation.x += o.spin.x*dt; m.rotation.y += o.spin.y*dt; m.rotation.z += o.spin.z*dt;
+    }
+
+    o.grounded = false;
+    const n = Math.max(1, Math.ceil(v.length()*dt/0.2)), h = dt/n;   // мелкие шаги — быстрый предмет не пролетит сквозь блок
+    for(let s=0;s<n;s++){
+      if(!o.held) v.y -= CFG.gravity*h;
+      p.addScaledVector(v,h);
+      collideFree(o);
+    }
+    if(o.held) return false;
+
+    if(o.grounded){                      // на опоре: трение, гасим кувырки, выравниваемся
+      const k = 1-Math.exp(-(block?14:10)*dt), f = Math.exp(-(block?5:4)*dt);
+      if(block) for(const a of ['x','y','z']) m.rotation[a] += (Math.round(m.rotation[a]/HALF)*HALF - m.rotation[a])*k;
+      else { m.rotation.x -= m.rotation.x*k; m.rotation.z -= m.rotation.z*k; }
+      v.x *= f; v.z *= f;
+      o.spin.multiplyScalar(Math.exp(-10*dt));
+    }
+    if(o.grounded && Math.hypot(v.x,v.z)<0.5 && Math.abs(v.y)<1) o.rest += dt; else o.rest = 0;
+    return o.rest>0.15 && canSettle(o) ? settle(o) : false;
+  }
+
+  // ── эффекты: луч, вспышка у ствола, бегущие огоньки, подсветка цели ──
+  const addMat = (c,o) => new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:o, depthWrite:false, blending:THREE.AdditiveBlending});
+  const cylGeo = new THREE.CylinderGeometry(1,1,1,10,1,true).translate(0,0.5,0);   // основание в начале координат, ось +Y
+  const sphGeo = new THREE.SphereGeometry(1,8,6);
+  const beamCore = new THREE.Mesh(cylGeo, addMat(0xfff0c8,0.95));
+  const beamGlow = new THREE.Mesh(cylGeo, addMat(0xff9a2e,0.32));
+  const flare = new THREE.Mesh(sphGeo, addMat(0xffc86a,0.9));
+  const pulses = Array.from({length:6}, ()=>new THREE.Mesh(sphGeo, addMat(0xffd89a,0.85)));
+  const fx = [beamCore,beamGlow,flare,...pulses];
+  for(const m of fx){ m.visible = false; m.frustumCulled = false; m.renderOrder = 6; scene.add(m); }
+  const ggOutline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),
+    new THREE.LineBasicMaterial({color:0xffb347, transparent:true}));
+  ggOutline.visible = false; scene.add(ggOutline);
+
+  function muzzle(out){
+    const hm = handItem.mesh;
+    if(hm && handItem.type===ID){ hm.updateWorldMatrix(true,false); return out.set(0,0,-0.46).applyMatrix4(hm.matrixWorld); }
+    return out.copy(eye).addScaledVector(aim,0.7);
+  }
+
+  function update(dt){
+    t += dt;
+    const eq = equipped();
+    readAim();
+    if(!eq && (active || held)) release();          // убрал пушку / взял блок в руки — луч гаснет
+    for(let i=phys.length-1;i>=0;i--) if(step(phys[i],dt)) phys.splice(i,1);
+
+    // рука с пушкой поднимается, пока луч включён; ядро и клешни светятся сильнее
+    arm += ((eq && active ? 1 : 0) - arm)*(1-Math.exp(-9*dt));
+    const hm = handItem.mesh;
+    if(hm && handItem.type===ID){
+      hm.rotation.x = arm*(pitch - THREE.MathUtils.clamp(1.3+pitch,0.45,2.2));   // ствол смотрит по прицелу
+      const gl = held ? 1.4+0.5*Math.sin(t*18) : (active ? 0.9 : 0.35);
+      for(const m of hm.userData.glow) m.emissiveIntensity += (gl-m.emissiveIntensity)*Math.min(1,12*dt);
+    }
+
+    // подсветка: что возьмёт луч / что сейчас в луче
+    const lit = held ? {kind:held.kind, obj:held.obj} : (eq && locked ? pick() : null);
+    if(lit){
+      ggOutline.visible = true;
+      ggOutline.position.copy(lit.obj.mesh.position); ggOutline.quaternion.copy(lit.obj.mesh.quaternion);
+      if(lit.kind==='block') ggOutline.scale.setScalar(CELL*1.06);
+      else ggOutline.scale.fromArray(ITEM_TYPES[lit.obj.type].size).multiplyScalar(1.4).addScalar(0.04);
+      ggOutline.material.opacity = held ? 0.65+0.35*Math.sin(t*14) : 0.9;
+    } else ggOutline.visible = false;
+
+    // сам луч
+    let beam = false;
+    if(held && eq){
+      muzzle(muz);
+      const q = held.mesh.position;
+      tmp.subVectors(q,muz);
+      const len = tmp.length();
+      if(len>0.08){
+        beam = true;
+        tmp.divideScalar(len); qBeam.setFromUnitVectors(UP,tmp);
+        const w = 1+0.25*Math.sin(t*47);
+        for(const [m,r] of [[beamCore,0.011*w],[beamGlow,0.04+0.012*Math.sin(t*23)]]){
+          m.position.copy(muz); m.quaternion.copy(qBeam); m.scale.set(r,len,r); m.visible = true;
+        }
+        pulses.forEach((m,i)=>{
+          const f = (t*1.7+i/pulses.length)%1;               // огоньки бегут от предмета к стволу
+          m.position.copy(q).lerp(muz,f); m.scale.setScalar(0.02+0.035*Math.sin(f*Math.PI)); m.visible = true;
+        });
+        flare.position.copy(muz); flare.scale.setScalar(0.07+0.025*Math.sin(t*40)); flare.visible = true;
+      }
+    }
+    if(!beam) for(const m of fx) m.visible = false;
+
+    if(IS_TOUCH){                                              // кнопки: луч вместо удара, бросок только с предметом
+      const on = !!held && eq;
+      if(on!==throwOn){ throwOn = on; $('bThrow').classList.toggle('on',on); }
+      const ic = eq ? '◎' : '👊';
+      if(ic!==atkIcon){ atkIcon = ic; $('bAtk').textContent = ic; }
+    }
+  }
+
+  INVENTORY.add(ID);   // пушка сразу в первом слоте (клавиша 6)
+  return {update, grab, release, throwHeld, equipped, pushPull,
+          get holding(){ return !!held; }, get arm(){ return arm; }};
+})();
+// ══ [/БЛОК 5В] ══
 
 
 // ╔═══════════════════════════════════════════════════════════════╗
@@ -1514,6 +1895,8 @@ function applyHoldPose(){
   const r = J.shR.rotation;
   r.x = item.hold.x + r.x*0.25;
   r.z = item.hold.z;
+  // луч включён — рука поднимается и целится туда же, куда смотрит камера
+  if(gravGun.arm>0.01) r.x += (THREE.MathUtils.clamp(1.3+pitch,0.45,2.2) - r.x)*gravGun.arm;
 }
 
 function applyCarryPose(){
@@ -1540,10 +1923,11 @@ function swingItem(item){
 function triggerAttack(forcedHand=null){
   if(carried || attack < 1) return;
   const item = ITEM_TYPES[INVENTORY.held()];
+  if(item && item.gun) return;   // с грави-пушкой ЛКМ — это луч
   if(item && item.swing){ swingItem(item); return; }
   const f = (keys.KeyW?1:0)-(keys.KeyS?1:0), r = (keys.KeyD?1:0)-(keys.KeyA?1:0);
   const moving = f!==0 || r!==0;
-  const running = moving && !!(keys.ShiftLeft || keys.ShiftRight);
+  const running = false;
   const air = !grounded && vy!==0;
 
   let nextCombo = combo;
@@ -1593,7 +1977,7 @@ function triggerAttack(forcedHand=null){
 $('start').onclick = () => renderer.domElement.requestPointerLock();
 document.addEventListener('pointerlockchange',()=>{
   locked = document.pointerLockElement === renderer.domElement;
-  if(!locked) for(const k in keys) keys[k] = false;
+  if(!locked){ for(const k in keys) keys[k] = false; gravGun.release(); }
   syncOverlays();
 });
 
@@ -1630,11 +2014,15 @@ addEventListener('mousemove',e=>{
 });
 addEventListener('mousedown',e=>{
   if(!locked || IS_TOUCH) return;
-  if(e.button===2) placeBlock();
-  else if(e.button===0) triggerAttack();
+  if(e.button===2) gravGun.equipped() ? gravGun.throwHeld() : placeBlock();
+  else if(e.button===0) gravGun.equipped() ? gravGun.grab() : triggerAttack();
 });
+addEventListener('mouseup',e=>{ if(e.button===0) gravGun.release(); });
 addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('wheel',e=>dist = THREE.MathUtils.clamp(dist + Math.sign(e.deltaY)*0.4,2,8));
+addEventListener('wheel',e=>{
+  if(gravGun.holding) gravGun.pushPull(Math.sign(e.deltaY));   // с предметом в луче колесо двигает его
+  else dist = THREE.MathUtils.clamp(dist + Math.sign(e.deltaY)*0.4,2,8);
+});
 addEventListener('resize',()=>{
   camera.aspect = innerWidth/innerHeight;
   camera.updateProjectionMatrix();
@@ -1642,6 +2030,7 @@ addEventListener('resize',()=>{
   resizeSpeedCanvas();
 });
 
+const stickVec = {x:0,y:0,m:0};
 // ── СЕНСОРНОЕ УПРАВЛЕНИЕ (телефон / планшет) ──
 if(IS_TOUCH){
   document.body.classList.add('touch');
@@ -1650,7 +2039,7 @@ if(IS_TOUCH){
   renderer.setSize(innerWidth,innerHeight);
   sun.shadow.mapSize.set(1024,1024);
 
-  const releaseAll = () => { for(const k in keys) keys[k] = false; };
+  const releaseAll = () => { for(const k in keys) keys[k] = false; stickVec.x = stickVec.y = stickVec.m = 0; gravGun.release(); };
   const pause = () => { locked = false; releaseAll(); resetStick(); syncOverlays(); };
 
   $('start').onclick = () => {
@@ -1660,34 +2049,28 @@ if(IS_TOUCH){
   };
   document.addEventListener('visibilitychange',()=>{ if(document.hidden) pause(); });
 
-  // плавающий джойстик (левая часть экрана)
+  // фиксированный аналоговый джойстик (слева внизу)
   const stickZone = $('stickZone'), stickEl = $('stick'), knob = $('knob');
-  const SR = 50;
-  let stickId = null, sx = 0, sy = 0;
+  let stickId = null, cx = 0, cy = 0;
   function resetStick(){
-    stickId = null; stickEl.style.display = 'none'; stickEl.classList.remove('run');
-    knob.style.transform = '';
-    keys.KeyW = keys.KeyS = keys.KeyA = keys.KeyD = keys.ShiftLeft = false;
+    stickId = null; knob.style.transform = '';
+    stickVec.x = stickVec.y = stickVec.m = 0;
   }
   function moveStick(dx,dy){
-    const m = Math.hypot(dx,dy);
-    const k = m>SR ? SR/m : 1;
+    const SR = stickEl.offsetWidth*0.38;
+    const m = Math.hypot(dx,dy), k = m>SR ? SR/m : 1;
     knob.style.transform = `translate(${dx*k}px,${dy*k}px)`;
-    const on = m > SR*0.3, ux = m ? dx/m : 0, uy = m ? dy/m : 0;
-    keys.KeyW = on && uy < -0.38; keys.KeyS = on && uy > 0.38;
-    keys.KeyA = on && ux < -0.38; keys.KeyD = on && ux > 0.38;
-    const run = on && m > SR*0.95;          // дотянул до края круга — бег
-    keys.ShiftLeft = run; stickEl.classList.toggle('run', run);
+    const n = Math.min(1, m/SR);
+    if(n < 0.15){ stickVec.x = stickVec.y = stickVec.m = 0; return; }
+    stickVec.x = dx/m; stickVec.y = dy/m; stickVec.m = (n-0.15)/0.85;   // направление любое, скорость по отклонению
   }
   stickZone.addEventListener('pointerdown',e=>{
     if(!locked || stickId!==null) return;
     e.preventDefault(); stickId = e.pointerId; stickZone.setPointerCapture(e.pointerId);
-    sx = e.clientX; sy = e.clientY;
-    stickEl.style.left = (sx - stickEl.offsetWidth/2) + 'px';
-    stickEl.style.top  = (sy - stickEl.offsetHeight/2) + 'px';
-    stickEl.style.display = 'block'; moveStick(0,0);
+    const rc = stickEl.getBoundingClientRect(); cx = rc.left+rc.width/2; cy = rc.top+rc.height/2;
+    moveStick(e.clientX-cx, e.clientY-cy);
   });
-  stickZone.addEventListener('pointermove',e=>{ if(e.pointerId===stickId) moveStick(e.clientX-sx, e.clientY-sy); });
+  stickZone.addEventListener('pointermove',e=>{ if(e.pointerId===stickId) moveStick(e.clientX-cx, e.clientY-cy); });
   const stickEnd = e => { if(e.pointerId===stickId) resetStick(); };
   stickZone.addEventListener('pointerup',stickEnd);
   stickZone.addEventListener('pointercancel',stickEnd);
@@ -1719,9 +2102,10 @@ if(IS_TOUCH){
     const end = () => { el.classList.remove('down'); up && up(); };
     el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
   }
-  hold($('bAtk'),  () => triggerAttack());
+  hold($('bAtk'),  () => gravGun.equipped() ? gravGun.grab() : triggerAttack(), () => gravGun.release());
   hold($('bJump'), () => { keys.Space = true; }, () => { keys.Space = false; });
   hold($('bDrop'), () => dropItem());
+  hold($('bThrow'),() => gravGun.throwHeld());
   hold($('bView'), () => setView((viewMode+1)%3));
   hold($('bPause'),() => pause());
 
@@ -1777,10 +2161,10 @@ function loop(){
   if(hitStop>0){ hitStop -= rdt; dt = rdt*0.04; }
   const p = player.position;
 
-  const f = (keys.KeyW?1:0)-(keys.KeyS?1:0), r = (keys.KeyD?1:0)-(keys.KeyA?1:0);
+  let f = (keys.KeyW?1:0)-(keys.KeyS?1:0), r = (keys.KeyD?1:0)-(keys.KeyA?1:0), mag = 1;
+  if(stickVec.m>0){ f = -stickVec.y; r = stickVec.x; mag = stickVec.m; }   // аналоговый джойстик
   const moving = f!==0 || r!==0;
-  const wantRun = !!(keys.ShiftLeft || keys.ShiftRight);
-  const running = moving && wantRun;
+  const running = false;   // бега в игре нет
 
   STATE.update();
 
@@ -1791,9 +2175,9 @@ function loop(){
     mx = (-Math.sin(yaw)*f + Math.cos(yaw)*r)/len;
     mz = (-Math.cos(yaw)*f - Math.sin(yaw)*r)/len;
     strafe = r/len;
-    p.x += mx*speed*dt;
-    p.z += mz*speed*dt;
-    phase += dt*speed*(running?1.5:1.85)*(f<0?-1:1);
+    p.x += mx*speed*mag*dt;
+    p.z += mz*speed*mag*dt;
+    phase += dt*speed*mag*1.85*(f<0?-1:1);
   }
   if(Math.abs(lunge)>0.05){
     p.x += -Math.sin(yaw)*lunge*dt;
@@ -1887,8 +2271,8 @@ function loop(){
   if(stepNo !== lastStep){ lastStep = stepNo; if(running && !nowAir) smoke.step(p,mx,mz); }
   smoke.update(dt);
   combatFX.update(dt, rdt, p);
-  speedLines.update(dt, rdt, running ? 1 : burstFx, running, p, mx, mz);
 
+  gravGun.update(dt);
   updatePrompt();
   renderer.render(scene,camera);
 }
